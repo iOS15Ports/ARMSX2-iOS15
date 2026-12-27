@@ -276,7 +276,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.rel.outputs.tag }}
-          name: ARMSX2 for iOS 15 (${{ steps.rel.outputs.tag }})
+          name: ${{ steps.rel.outputs.tag }} # formal release title rule: v<version> only, no Chinese / no suffixes; notes may be Chinese
           prerelease: ${{ steps.rel.outputs.tag == 'dev' }}
           make_latest: ${{ steps.rel.outputs.tag != 'dev' }}
           target_commitish: ${{ github.sha }}
