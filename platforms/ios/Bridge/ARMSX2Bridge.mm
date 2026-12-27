@@ -585,7 +585,7 @@ static NSInteger ARMSX2RemoveMatchingGeneratedFiles(NSString* directory, NSArray
     bool fastBoot = false;
     ARMSX2EditBaseSettings([&](SettingsInterface& si) {
         si.SetStringValue("GameISO", "BootISO", bootValue.UTF8String);
-        fastBoot = si.GetBoolValue("GameISO", "FastBoot", si.GetBoolValue("EmuCore", "EnableFastBoot", false));
+        fastBoot = si.GetBoolValue("GameISO", "FastBoot", si.GetBoolValue("EmuCore", "EnableFastBoot", true));
         si.SetBoolValue("GameISO", "FastBoot", fastBoot);
         si.SetBoolValue("EmuCore", "EnableFastBoot", fastBoot);
     });

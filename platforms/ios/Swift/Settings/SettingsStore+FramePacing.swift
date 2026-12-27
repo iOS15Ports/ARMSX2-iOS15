@@ -96,4 +96,16 @@ extension SettingsStore {
         ARMSX2Bridge.setINIBool("ARMSX2iOS/Migrations", key: "FastCDVDDefaultV1", value: true)
         NSLog("[ARMSX2 iOS Settings] Fast CDVD migration: enabling for loading A/B")
     }
+
+    /// One-shot: Fast Boot (快速启动) is the default from v2.6.1 (266).
+    /// Existing installs seeded FastBoot=false, so enable it once; the
+    /// Fast Boot toggle stays authoritative afterwards.
+    static func migrateFastBootDefaultV1() {
+        let migrated = ARMSX2Bridge.getINIBool("ARMSX2iOS/Migrations", key: "FastBootDefaultV1", defaultValue: false)
+        if migrated { return }
+        ARMSX2Bridge.setINIBool("GameISO", key: "FastBoot", value: true)
+        ARMSX2Bridge.setINIBool("EmuCore", key: "EnableFastBoot", value: true)
+        ARMSX2Bridge.setINIBool("ARMSX2iOS/Migrations", key: "FastBootDefaultV1", value: true)
+        NSLog("[ARMSX2 iOS Settings] Fast Boot migration: enabling by default")
+    }
 }

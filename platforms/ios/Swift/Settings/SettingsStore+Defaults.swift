@@ -20,7 +20,7 @@ extension SettingsStore {
         iopRecompiler = true
         vu0Recompiler = true
         vu1Recompiler = true
-        fastBoot = false
+        fastBoot = true
         automaticLoadLastSaveState = false
         autoSaveEnabled = true
         autoSaveIntervalMinutes = 10

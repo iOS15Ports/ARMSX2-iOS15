@@ -498,6 +498,7 @@ final class SettingsStore: ObservableObject {
         // init can't touch SettingsStore.shared (swift_once deadlock).
         Self.migrateFramePacingOptimalDefaultV1()
         Self.migrateFastCDVDDefaultV1()
+        Self.migrateFastBootDefaultV1()
         // The phone rumble slider changed meaning without changing key.
         Self.migratePhoneRumbleStrengthRescaleV1()
         // These two run on every launch, because every install moves the container.

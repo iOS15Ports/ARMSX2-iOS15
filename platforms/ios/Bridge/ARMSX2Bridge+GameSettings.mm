@@ -56,7 +56,7 @@ static NSMutableDictionary<NSString*, id>* ARMSX2BuildGlobalGameSettingsResult()
         globalEnableGameDBHardwareFixes = !si.GetBoolValue("EmuCore/GS", "UserHacks", false);
         globalEECoreType = si.GetBoolValue("EmuCore/CPU/Recompiler", "EnableEE", true) ? 2 : 1;
         globalEECycleRate = ARMSX2ClampInt(si.GetIntValue("EmuCore/Speedhacks", "EECycleRate", 0), -3, 3);
-        globalFastBoot = si.GetBoolValue("EmuCore", "EnableFastBoot", si.GetBoolValue("GameISO", "FastBoot", false));
+        globalFastBoot = si.GetBoolValue("EmuCore", "EnableFastBoot", si.GetBoolValue("GameISO", "FastBoot", true));
         globalVolumePercent = ARMSX2ClampInt(
             si.GetIntValue("SPU2/Output", "StandardVolume", ARMSX2DefaultAudioVolumePercent),
             0,

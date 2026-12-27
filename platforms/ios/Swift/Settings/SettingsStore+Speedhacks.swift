@@ -5,7 +5,7 @@ import Foundation
 
 extension SettingsStore {
     static func loadedFastBoot() -> Bool {
-        let coreFastBoot = ARMSX2Bridge.getINIBool("EmuCore", key: "EnableFastBoot", defaultValue: false)
+        let coreFastBoot = ARMSX2Bridge.getINIBool("EmuCore", key: "EnableFastBoot", defaultValue: true)
         return ARMSX2Bridge.getINIBool("GameISO", key: "FastBoot", defaultValue: coreFastBoot)
     }
 

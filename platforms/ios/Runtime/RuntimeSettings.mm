@@ -150,11 +150,11 @@ bool ARMSX2RepairIOSARM64JITSettings(SettingsInterface* si, const char* reason)
 bool ARMSX2GetConfiguredFastBoot()
 {
     if (!s_settings_interface)
-        return false;
+        return true;
 
     return Host::GetBaseBoolSettingValue(
         "GameISO", "FastBoot",
-        Host::GetBaseBoolSettingValue("EmuCore", "EnableFastBoot", false));
+        Host::GetBaseBoolSettingValue("EmuCore", "EnableFastBoot", true));
 }
 
 // Resolves fast boot for an ISO that is about to boot. A per-game EmuCore/EnableFastBoot in the
