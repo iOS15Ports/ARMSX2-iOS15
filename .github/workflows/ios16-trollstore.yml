@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "发布 Release（IPA、TIPA）"
+        description: "发布 Release（只发 IPA）"
         type: boolean
         default: true
       version:
@@ -253,23 +253,12 @@ jobs:
           { echo "## otool -L"; echo '```'; otool -L "$APP/$EXE"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
           zip -qry "../dist/ARMSX2-iOS15-$TAG.ipa" Payload
           cd ..
-          cp "dist/ARMSX2-iOS15-$TAG.ipa" "dist/ARMSX2-iOS15-$TAG.tipa"
-          # -dyn contrast package: same binary with dynamic-codesigning
-          # added back. WARNING: Code 85 on M1 iPadOS 15.6 current device
-          # state; contrast for other devices/OS versions only.
-          rm -rf pkg-dyn && cp -R pkg pkg-dyn && cd pkg-dyn
-          APP2=$(ls -d Payload/*.app | head -1)
-          ldid -Hsha1 -Hsha256 -S"$GITHUB_WORKSPACE/platforms/ios/Entitlements-TrollStore.plist" "$APP2/$EXE"
-          ldid -e "$APP2/$EXE" | tee /tmp/ent-dyn.xml
-          grep -q dynamic-codesigning /tmp/ent-dyn.xml || { echo "dyn variant missing dynamic-codesigning"; exit 1; }
-          zip -qry "../dist/ARMSX2-iOS15-$TAG-dyn.ipa" Payload
-          cd ..
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: ARMSX2-iOS15-${{ steps.rel.outputs.tag }}
-          path: dist/*
+          path: dist/*.ipa
 
       - name: Publish release
         if: steps.rel.outputs.publish == 'true'
@@ -280,7 +269,7 @@ jobs:
           prerelease: ${{ steps.rel.outputs.tag == 'dev' }}
           make_latest: ${{ steps.rel.outputs.tag != 'dev' }}
           target_commitish: ${{ github.sha }}
-          files: dist/*
+          files: dist/*.ipa
           body: |
             dev 滚动预发布：每次 dev 分支构建覆盖更新本 Release，下载链接固定。构建提交 ${{ github.sha }}。
 
@@ -296,6 +285,4 @@ jobs:
 
             compat.6（重要：主包已去掉 dynamic-codesigning）：实机结论（M1 iPadOS 15.6）带 dynamic-codesigning 的包 spawn 阶段被 PPL/trustcache 拒绝（Code 85），进程起不来；不带该权限的包能启动。Madeira/Hitode/Hinoki 在 15.6 跑 JIT 都不带它，靠调试器附加（CS_DEBUGGED）。主包 entitlements 对齐 Madeira（get-task-allow + allow-jit + extended-virtual-addressing + increased-memory-limit）。JIT 开法：在 TrollStore 里长按图标选「Open with JIT」启动，或先用 StikDebug/StikJIT 类 helper 附加；直接点图标 JIT 关闭，可进界面。启动面包屑打 NSLog 进 syslog。
 
-            - `.ipa` - 主包（默认，nodyn），用 TrollStore 安装；其他侧载工具重签名会丢 JIT 权限
-            - `.tipa` - 主包同包副本
-            - `-dyn.ipa` - 对照包：同二进制加回 dynamic-codesigning。警告：当前设备态（M1 iPadOS 15.6）装它会 Code 85 打不开，仅作其他设备/系统判别，不要当主包
+            - `.ipa` - 主包（nodyn），用 TrollStore 安装；其他侧载工具重签名会丢 JIT 权限

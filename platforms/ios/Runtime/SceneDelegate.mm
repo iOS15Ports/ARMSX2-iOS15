@@ -239,8 +239,8 @@ std::atomic<bool> s_loadLastSaveStateOnBoot{false};
             // Normal console-speed frame limiter. Do not save reduced nominal
             // speed here; that is not a safe FPS cap for iOS.
             s_settings_interface->SetFloatValue("Framerate", "NominalScalar", 1.0f);
-            s_settings_interface->SetBoolValue("GameISO", "FastBoot", false);
-            s_settings_interface->SetBoolValue("EmuCore", "EnableFastBoot", false);
+            s_settings_interface->SetBoolValue("GameISO", "FastBoot", true);
+            s_settings_interface->SetBoolValue("EmuCore", "EnableFastBoot", true);
 
             s_settings_interface->SetBoolValue("Achievements", "Enabled", false);
             s_settings_interface->SetBoolValue("Achievements", "ChallengeMode", false);
