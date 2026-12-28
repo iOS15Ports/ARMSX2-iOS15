@@ -33,9 +33,12 @@
 }
 - (void)armsx2ApplyNativeContentScale {
     const CGFloat scale = [self armsx2NativeContentScale];
-    self.contentScaleFactor = scale;
-    self.layer.contentsScale = scale;
-    ((CAMetalLayer*)self.layer).contentsScale = scale;
+    // Avoid redundant UIKit/Core Animation writes on relayout. UIKit may already
+    // have updated the backing layer, but both scales must still be native.
+    if (self.contentScaleFactor != scale)
+        self.contentScaleFactor = scale;
+    if (self.layer.contentsScale != scale)
+        self.layer.contentsScale = scale;
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
@@ -45,8 +48,10 @@
 
     CGFloat scale = self.contentScaleFactor;
     CAMetalLayer *mtl = (CAMetalLayer *)self.layer;
-    mtl.drawableSize = CGSizeMake(self.bounds.size.width * scale,
-                                   self.bounds.size.height * scale);
+    // Skip only identical layer writes, not fractional size changes or GS notifications.
+    const CGSize size = CGSizeMake(self.bounds.size.width * scale, self.bounds.size.height * scale);
+    if (!CGSizeEqualToSize(mtl.drawableSize, size))
+        mtl.drawableSize = size;
     int w = std::max(1, (int)(self.bounds.size.width * scale + 0.5));
     int h = std::max(1, (int)(self.bounds.size.height * scale + 0.5));
     float s = (float)scale;

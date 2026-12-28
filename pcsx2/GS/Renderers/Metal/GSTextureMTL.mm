@@ -92,7 +92,7 @@ void* GSTextureMTL::MapWithPitch(const GSVector4i& r, int pitch, int layer)
 			m_state = GSTexture::State::Cleared;
 			m_dev->BeginRenderPass(@"Pre-Upload Clear", this, MTLLoadActionLoad, nullptr, MTLLoadActionDontCare);
 		}
-		enc = m_dev->GetLateTextureUploadEncoder();
+		enc = m_dev->GetRenderBlitEncoder();
 		map = m_dev->Allocate(m_dev->m_vertex_upload_buf, size);
 	}
 	else

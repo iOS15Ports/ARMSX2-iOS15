@@ -223,18 +223,18 @@ id<MTLBlitCommandEncoder> GSDeviceMTL::GetTextureUploadEncoder()
 	return m_texture_upload_encoder;
 }
 
-id<MTLBlitCommandEncoder> GSDeviceMTL::GetLateTextureUploadEncoder()
+id<MTLBlitCommandEncoder> GSDeviceMTL::GetRenderBlitEncoder()
 {
-	if (!m_late_texture_upload_encoder)
+	if (!m_render_blit_encoder)
 	{
 		EndRenderPass();
-		m_late_texture_upload_encoder = MRCRetain([GetRenderCmdBuf() blitCommandEncoder]);
-		pxAssertRel(m_late_texture_upload_encoder, "Failed to create late texture upload encoder!");
-		[m_late_texture_upload_encoder setLabel:@"Late Texture Upload"];
+		m_render_blit_encoder = MRCRetain([GetRenderCmdBuf() blitCommandEncoder]);
+		pxAssertRel(m_render_blit_encoder, "Failed to create render blit encoder!");
+		[m_render_blit_encoder setLabel:@"Render Blits"];
 		if (!m_dev.features.unified_memory)
-			[m_late_texture_upload_encoder waitForFence:m_draw_sync_fence];
+			[m_render_blit_encoder waitForFence:m_draw_sync_fence];
 	}
-	return m_late_texture_upload_encoder;
+	return m_render_blit_encoder;
 }
 
 id<MTLBlitCommandEncoder> GSDeviceMTL::GetVertexUploadEncoder()
@@ -322,11 +322,6 @@ void GSDeviceMTL::FlushEncoders()
 	}
 	if (!needs_submit)
 		return;
-	if (m_late_texture_upload_encoder)
-	{
-		[m_late_texture_upload_encoder endEncoding];
-		m_late_texture_upload_encoder = nil;
-	}
 	u32 spin_cycles = 0;
 	constexpr double s_to_ns = 1000000000;
 	if (m_spin_timer)
@@ -427,14 +422,11 @@ void GSDeviceMTL::EndRenderPass()
 		memset(&m_current_render, 0, offsetof(MainRenderEncoder, depth_sel));
 		m_current_render.depth_sel = DepthStencilSelector::NoDepth();
 	}
-	// The late-upload blit encoder also lives on the render command buffer; any code
-	// that ends the render pass and then opens a new encoder on that buffer (e.g.
-	// DoCopyRect's blit encoder during OI_BlitFMV) must leave it closed, or Metal aborts
-	// with "A command encoder is already encoding to this command buffer".
-	if (m_late_texture_upload_encoder)
+	// Close batched blits here too: the next encoder or commit needs an idle command buffer.
+	if (m_render_blit_encoder)
 	{
-		[m_late_texture_upload_encoder endEncoding];
-		m_late_texture_upload_encoder = nil;
+		[m_render_blit_encoder endEncoding];
+		m_render_blit_encoder = nil;
 	}
 }
 
@@ -458,13 +450,6 @@ static GSVector4 GetRTLoadInfo(GSTextureMTL* tex, MTLLoadAction* load_action)
 void GSDeviceMTL::PrepareBeginRenderPass()
 {
 	m_encoders_in_current_cmdbuf++;
-
-	if (m_late_texture_upload_encoder)
-	{
-		[m_late_texture_upload_encoder endEncoding];
-		m_late_texture_upload_encoder = nullptr;
-	}
-
 	EndRenderPass();
 }
 
@@ -505,8 +490,6 @@ void GSDeviceMTL::BeginRenderPass(NSString* name, GSTexture* color, MTLLoadActio
 	}
 
 	m_encoders_in_current_cmdbuf++;
-
-	// Note: any open late-upload encoder is closed by EndRenderPass() below.
 
 	int idx = 0;
 	if (mc) idx |= 1;
@@ -1459,7 +1442,11 @@ bool GSDeviceMTL::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 			continue;
 		auto desc = MRCTransfer([MTLRenderPassDescriptor new]);
 		[[desc   depthAttachment] setStoreAction:MTLStoreActionStore];
-		[[desc stencilAttachment] setStoreAction:MTLStoreActionStore];
+		// DATE setup is stencil-only and must store for DoRenderHW. With depth attached
+		// we're consuming that mask (including any second pass) and the next DATE sets
+		// up a fresh one. Skip writing the spent mask back from tile memory, not depth.
+		const bool discard_stencil = TARGET_OS_IPHONE && stencil && depth;
+		[[desc stencilAttachment] setStoreAction:discard_stencil ? MTLStoreActionDontCare : MTLStoreActionStore];
 		if (rt1)
 		{
 			MTLRenderPassColorAttachmentDescriptor* color1 = [[desc colorAttachments] objectAtIndexedSubscript:1];
@@ -2017,14 +2004,24 @@ void GSDeviceMTL::DoCopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i&
 	else
 		dT->SetState(GSTexture::State::Dirty);
 
-	EndRenderPass();
-
 	sT->m_last_read  = m_current_draw;
 	dT->m_last_write = m_current_draw;
 
-	id<MTLCommandBuffer> cmdbuf = GetRenderCmdBuf();
-	id<MTLBlitCommandEncoder> encoder = [cmdbuf blitCommandEncoder];
-	[encoder setLabel:@"DoCopyRect"];
+	// Avoid creating an encoder per copy on unified-memory iOS. Blits stay in order
+	// on the render buffer (never the early upload buffer), after any pending clears.
+	// Keep separate encoders where late uploads require a vertex-upload fence.
+	const bool batch_blits = TARGET_OS_IPHONE && m_dev.features.unified_memory;
+	id<MTLBlitCommandEncoder> encoder;
+	if (batch_blits)
+	{
+		encoder = GetRenderBlitEncoder();
+	}
+	else
+	{
+		EndRenderPass();
+		encoder = [GetRenderCmdBuf() blitCommandEncoder];
+		[encoder setLabel:@"DoCopyRect"];
+	}
 	[encoder copyFromTexture:sT->GetTexture()
 	             sourceSlice:0
 	             sourceLevel:0
@@ -2034,7 +2031,8 @@ void GSDeviceMTL::DoCopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i&
 	        destinationSlice:0
 	        destinationLevel:0
 	       destinationOrigin:MTLOriginMake((int)destX, (int)destY, 0)];
-	[encoder endEncoding];
+	if (!batch_blits)
+		[encoder endEncoding];
 }}
 
 void GSDeviceMTL::BeginStretchRect(NSString* name, GSTexture* dTex, MTLLoadAction action)

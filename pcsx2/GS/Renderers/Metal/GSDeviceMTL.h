@@ -358,7 +358,7 @@ public:
 	} m_current_render;
 	MRCOwned<id<MTLCommandBuffer>> m_texture_upload_cmdbuf;
 	MRCOwned<id<MTLBlitCommandEncoder>> m_texture_upload_encoder;
-	MRCOwned<id<MTLBlitCommandEncoder>> m_late_texture_upload_encoder;
+	MRCOwned<id<MTLBlitCommandEncoder>> m_render_blit_encoder;
 	MRCOwned<id<MTLCommandBuffer>> m_vertex_upload_cmdbuf;
 	MRCOwned<id<MTLBlitCommandEncoder>> m_vertex_upload_encoder;
 	id<MTLTexture> m_ds_as_rt_texture = nil;
@@ -387,8 +387,8 @@ public:
 	void Sync(BufferPair& buffer);
 	/// Get the texture upload encoder, creating a new one if it doesn't exist
 	id<MTLBlitCommandEncoder> GetTextureUploadEncoder();
-	/// Get the late texture upload encoder, creating a new one if it doesn't exist
-	id<MTLBlitCommandEncoder> GetLateTextureUploadEncoder();
+	/// Get the in-order blit encoder on the render command buffer for late uploads and copies.
+	id<MTLBlitCommandEncoder> GetRenderBlitEncoder();
 	/// Get the vertex upload encoder, creating a new one if it doesn't exist
 	id<MTLBlitCommandEncoder> GetVertexUploadEncoder();
 	/// Get the render command buffer, creating a new one if it doesn't exist
